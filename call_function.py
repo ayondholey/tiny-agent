@@ -5,12 +5,14 @@ from functions.get_files_info import get_files_info, schema_get_files_info
 from functions.get_file_content import get_file_content, schema_get_file_content
 from functions.run_python_file import run_python_file, schema_run_python_file
 from functions.write_file import write_file, schema_write_file
+from functions.web_search import web_search, schema_web_search 
 
 available_functions = [
     schema_get_files_info,
     schema_get_file_content,
     schema_run_python_file,
     schema_write_file,
+    schema_web_search,
 ]
 
 function_map: dict[str, Callable[..., str]] = {
@@ -18,8 +20,15 @@ function_map: dict[str, Callable[..., str]] = {
     "get_file_content": get_file_content,
     "run_python_file": run_python_file,
     "write_file": write_file,
+    "web_search": web_search,
 }
 
+TOOLS_WITH_WORKING_DIR = {
+    "get_file_content",
+    "get_files_info",
+    "run_python_file",
+    "write_file",
+}
 
 def call_function(tool_call, verbose: bool = False) -> dict:
     function_name = tool_call.function.name
@@ -37,7 +46,9 @@ def call_function(tool_call, verbose: bool = False) -> dict:
             "content": f"Error: Unknown function: {function_name}",
         }
 
-    function_args["working_directory"] = "./calculator"
+    if function_name in TOOLS_WITH_WORKING_DIR:
+        function_args["working_directory"] = "./calculator"
+    
     result = function_map[function_name](**function_args)
 
     return {

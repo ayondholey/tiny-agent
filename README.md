@@ -192,3 +192,32 @@ This ensures that hitting the 20-step ceiling without a `break` returns a non-ze
 Reliable CLI agents depend on OS-level contracts:
 - **Timeouts** prevent infinite hangs in generated code.
 - **Exit codes (0 vs. 1)** allow automated harnesses to verify success or failure programmatically.
+
+
+
+
+
+## 🧪 Experiment Log: Multi-Step, Multi-Tool Checkpoint
+
+**Goal:** Validate that the CLI agent can autonomously solve a 3-step task requiring 2+ tools using the prompt: *"Search the web for the population of Kolkata, read `notes.txt`, and compute population divided by the number in `notes.txt`."*
+
+**Challenges Faced:**
+* The existing toolset only supported local sandboxed operations (`get_file_content`, `get_files_info`, `write_file`, `run_python_file`) and lacked a web search tool.
+* The function dispatcher (`call_function.py`) unconditionally injected `working_directory="./calculator"` into every tool call, which would raise a `TypeError` for external tools that do not accept a directory parameter.
+
+**Changes Made:**
+* Added a keyless DuckDuckGo search tool (`functions/web_search.py`) using `ddgs` (`uv add ddgs`) and registered its OpenAI-compatible tool schema.
+* Updated `call_function.py` to scope `working_directory` injection exclusively to local file/Python tools via a `TOOLS_WITH_WORKING_DIR` set, and added `str(result)` casting for safe tool responses.
+* Updated `prompts.py` to inform the agent of the new `web_search` capability and created `calculator/notes.txt` containing `1000`.
+
+**Result:**
+The agent passed the checkpoint by autonomously chaining **4 tools across 4 turns**:
+1. `web_search` → fetched Kolkata's 2011 census population (`4,496,694`).
+2. `get_file_content` → read `notes.txt` (`1000`).
+3. `write_file` → generated `calculator/compute.py` to perform the division.
+4. `run_python_file` → executed `compute.py` and returned the exact result: **`4496.694`**.
+
+**Key Takeaways:**
+* **Deterministic Computation:** Without a dedicated calculator tool, the agent reliably fell back to writing and executing a Python script rather than risking LLM arithmetic errors.
+* **Dispatcher Isolation:** Separating sandboxed local tools from external API tools in the dispatcher keeps the architecture extensible as more tools are added.
+* **Context Growth:** Prompt tokens scaled from `909` (turn 1) to `3,664` (final turn) as tool outputs accumulated in the message history—an important factor to monitor when scaling to longer multi-step tasks.

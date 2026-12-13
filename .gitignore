@@ -6,6 +6,9 @@ dist/
 wheels/
 *.egg-info
 
+# Agent scratch files
+calculator/compute.py
+
 # Virtual environments
 .venv
 .venv/
